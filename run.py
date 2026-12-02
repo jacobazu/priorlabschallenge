@@ -71,15 +71,16 @@ p.index = te.index
 out = pd.concat([te[["area", "day", "hour"]], p], axis=1)
 Path("results/preds").mkdir(parents=True, exist_ok=True)
 out.to_parquet(f"results/preds/{tag}.parquet")
+score = dict.fromkeys(["mae", "rmse", "logloss", "brier"], np.nan)   # same columns for both tasks
 if o.task == "price":
-    score = {"mae": float((te.price - p["q0.5"]).abs().mean()), "rmse": float(np.sqrt(((te.price - p["q0.5"]) ** 2).mean()))}
+    score |= {"mae": float((te.price - p["q0.5"]).abs().mean()), "rmse": float(np.sqrt(((te.price - p["q0.5"]) ** 2).mean()))}
 else:
     e = np.clip(p.p_neg, 1e-6, 1 - 1e-6)
-    score = {"logloss": float(-(te.neg * np.log(e) + (1 - te.neg) * np.log(1 - e)).mean()),
+    score |= {"logloss": float(-(te.neg * np.log(e) + (1 - te.neg) * np.log(1 - e)).mean()),
              "brier": float(((p.p_neg - te.neg) ** 2).mean())}
 row = {"tag": tag, "model": o.model, "task": o.task, "pick": o.pick, "train_rows": len(tr), "test_rows": len(te),
        "neg_seen": int(tr.neg.sum()), "tokens_quoted": tokens, "fit_s": round(t1 - t0, 1), "predict_s": round(t2 - t1, 1),
-       "where": "prior labs api" if o.model != "lgb" else platform.processor() or platform.machine(),
+       "where": "prior labs api" if o.model != "lgb" else platform.machine(),
        "made_utc": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M"), **{k: round(v, 4) for k, v in score.items()}}
 print(json.dumps(row), flush=True)
 f = Path("results/runs.csv")
