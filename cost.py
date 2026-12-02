@@ -14,3 +14,12 @@ for v in ["v4", "v3.5"]:
                 print(f"{v},{rows},{COLS},{TEST},{q.inputs.n_estimators},{q.estimated_cost}", flush=True)
             except Exception as e:   # e.g. over the model's row limit
                 print(f"{v},{rows},{COLS},{TEST},{n},{type(e).__name__}: {str(e).splitlines()[0][:80]}", flush=True)
+
+# the api's limits per model: rows, cells per estimator (above it rows are subsampled), test rows
+from tabpfn_client.client import ServiceClient
+s = ServiceClient.get_settings()
+if s is not None:
+    print("\nmodel,limit,value")
+    for v in ["v4", "v3.5"]:
+        for k, x in s.model_limits[v].model_dump().items():
+            print(f"{v},{k},{x}")
