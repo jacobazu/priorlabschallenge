@@ -1,6 +1,6 @@
 # day-ahead prices for every european bidding zone from entso-e, 2015 to yesterday, hourly (15-min prices since
 # oct 2025 are averaged to the hour). needs a free entso-e token in ENTSOE_TOKEN
-#   python get_data.py data/prices.parquet
+#   python get_data.py data/prices.parquet [zones]   (all zones if none given)
 import os
 import sys
 import time
@@ -14,6 +14,7 @@ ZONES = ["AT", "BE", "BG", "CH", "CZ", "DE_LU", "DK_1", "DK_2", "EE", "ES", "FI"
 OLD = {"DE_LU": "DE_AT_LU"}   # germany's zone before oct 2018
 
 out = sys.argv[1]
+ZONES = sys.argv[2:] or ZONES
 client = EntsoePandasClient(api_key=os.environ["ENTSOE_TOKEN"], retry_count=3, retry_delay=10)
 end = pd.Timestamp.now(tz="Europe/Brussels").normalize()
 # one small request first: a bad token stops here, not after an hour
@@ -42,6 +43,6 @@ for z in ZONES:
             time.sleep(0.5)
     print(z, n, flush=True)
 
-d = pd.concat(parts).drop_duplicates(["area", "time"]).sort_values(["area", "time"])
+d = pd.concat(parts or [pd.DataFrame(columns=["time", "area", "price"])]).drop_duplicates(["area", "time"]).sort_values(["area", "time"])
 d.to_parquet(out, index=False)
 print(len(d), "rows,", d.area.nunique(), "zones")
