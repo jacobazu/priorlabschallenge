@@ -34,9 +34,20 @@ for z in ZONES:
                 s = client.query_day_ahead_prices(code, start=a, end=b)
             except NoMatchingDataError:
                 continue
-            except Exception as e:   # one bad year never stops the rest
-                print(z, y, code, type(e).__name__, str(e)[:120], flush=True)
-                continue
+            except Exception as e:   # a year that fails (timeouts) is tried again month by month
+                print(z, y, code, type(e).__name__, str(e)[:120], "-> by month", flush=True)
+                s = []
+                for m in pd.date_range(a, b, freq="MS", inclusive="left"):
+                    try:
+                        s.append(client.query_day_ahead_prices(code, start=m, end=min(m + pd.offsets.MonthBegin(), b)))
+                    except NoMatchingDataError:
+                        pass
+                    except Exception as e:
+                        print(z, m.date(), code, type(e).__name__, str(e)[:120], flush=True)
+                if not s:
+                    continue
+                s = pd.concat(s)
+                s = s[~s.index.duplicated()]
             s = s.tz_convert("UTC").resample("h").mean().dropna()
             parts.append(pd.DataFrame({"time": s.index, "area": z, "price": s.values}))
             n += len(s)
