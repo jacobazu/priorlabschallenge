@@ -1,0 +1,26 @@
+name: data
+
+on:
+  workflow_dispatch:
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install entsoe-py pandas pyarrow
+      - name: Prices
+        env:
+          ENTSOE_TOKEN: ${{ secrets.ENTSOE_TOKEN }}
+        run: |
+          mkdir -p data
+          python get_data.py data/prices.parquet
+      - uses: actions/upload-artifact@v5
+        with:
+          name: prices
+          path: data/prices.parquet
+          retention-days: 90
