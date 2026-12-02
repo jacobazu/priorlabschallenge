@@ -1,0 +1,53 @@
+name: run
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: v4, v3.5 or lgb
+        default: v4
+      task:
+        description: price or neg
+        default: price
+      sizes:
+        description: training rows, space separated (0 = all)
+        default: "10000 100000"
+      pick:
+        description: recent or random
+        default: recent
+      quote_only:
+        description: only ask what it would cost
+        type: boolean
+        default: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install tabpfn-client lightgbm pandas pyarrow
+      - name: Data from the last data run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --workflow data.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$id" -n prices -D data
+          python build.py data/prices.parquet data/table.parquet
+      - name: Runs
+        env:
+          TABPFN_TOKEN: ${{ secrets.TABPFN_TOKEN }}
+        run: |
+          for n in ${{ inputs.sizes }}; do
+            python run.py data/table.parquet --model ${{ inputs.model }} --task ${{ inputs.task }} --n $n \
+              --pick ${{ inputs.pick }} ${{ inputs.quote_only && '--quote-only' || '' }} || echo "size $n failed"
+          done
+          [ -f results/runs.csv ] && cat results/runs.csv >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v5
+        with:
+          name: results-${{ inputs.model }}-${{ inputs.task }}-${{ inputs.pick }}
+          path: results
+          if-no-files-found: ignore
