@@ -16,6 +16,13 @@ OLD = {"DE_LU": "DE_AT_LU"}   # germany's zone before oct 2018
 out = sys.argv[1]
 client = EntsoePandasClient(api_key=os.environ["ENTSOE_TOKEN"], retry_count=3, retry_delay=10)
 end = pd.Timestamp.now(tz="Europe/Brussels").normalize()
+# one small request first: a bad token stops here, not after an hour
+try:
+    client.query_day_ahead_prices("DK_1", start=end - pd.Timedelta(days=3), end=end)
+except Exception as e:
+    r = getattr(e, "response", None)
+    t = getattr(r, "text", "") or str(e)
+    sys.exit(f"entso-e said no: {getattr(r, 'status_code', '')} {t.split('<text>')[-1].split('</text>')[0][:300]}")
 parts = []
 for z in ZONES:
     n = 0
@@ -27,7 +34,7 @@ for z in ZONES:
             except NoMatchingDataError:
                 continue
             except Exception as e:   # one bad year never stops the rest
-                print(z, y, code, type(e).__name__, flush=True)
+                print(z, y, code, type(e).__name__, str(e)[:120], flush=True)
                 continue
             s = s.tz_convert("UTC").resample("h").mean().dropna()
             parts.append(pd.DataFrame({"time": s.index, "area": z, "price": s.values}))
