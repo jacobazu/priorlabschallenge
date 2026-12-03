@@ -1,0 +1,30 @@
+name: queue
+
+# starts the day's runs from queue.csv just after the token day resets (00:00 utc)
+on:
+  schedule:
+    - cron: "7 0 4-6 12 *"
+  workflow_dispatch:
+    inputs:
+      day:
+        description: day to start (yyyy-mm-dd), empty = today
+        default: ""
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="${{ inputs.day }}"; d="${d:-$(date -u +%F)}"
+          echo "day $d" >> "$GITHUB_STEP_SUMMARY"
+          grep "^$d," queue.csv | while IFS=, read -r day model task sizes pick; do
+            gh workflow run run.yml -f model="$model" -f task="$task" -f sizes="$sizes" -f pick="$pick"
+            echo "- $model $task $sizes $pick" >> "$GITHUB_STEP_SUMMARY"
+          done || true
