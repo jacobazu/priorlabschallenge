@@ -4,6 +4,7 @@ name: queue
 on:
   schedule:
     - cron: "7 0 4-6 12 *"
+    - cron: "41 3 5-6 12 *"   # backup, github dropped the 4 dec timer
   workflow_dispatch:
     inputs:
       day:
@@ -23,6 +24,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           d="${{ inputs.day }}"; d="${d:-$(date -u +%F)}"
+          # a timer does nothing if the day's runs already started
+          n=$(gh run list -R "${{ github.repository }}" --workflow run.yml --created ">=$d" --json databaseId --jq length)
+          if [ "${{ github.event_name }}" = schedule ] && [ "$n" -gt 0 ]; then
+            echo "day $d: $n runs already started" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "day $d" >> "$GITHUB_STEP_SUMMARY"
           grep "^$d," queue.csv | while IFS=, read -r day model task sizes pick; do
             gh workflow run run.yml -f model="$model" -f task="$task" -f sizes="$sizes" -f pick="$pick"
